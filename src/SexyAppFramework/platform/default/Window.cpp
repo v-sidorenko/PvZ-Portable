@@ -55,7 +55,7 @@ void SexyAppBase::MakeWindow()
 		SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #endif
 
-`t`tSDL_Init(SDL_INIT_VIDEO);
+		SDL_Init(SDL_INIT_VIDEO);
 		LogInfoLn("IDXDBG video driver='{}'", SDL_GetCurrentVideoDriver());
 
 		Uint32 winFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
