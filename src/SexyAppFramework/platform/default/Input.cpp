@@ -31,6 +31,7 @@
 #include "graphics/GLImage.h"
 #include "widget/WidgetManager.h"
 #include "misc/KeyCodes.h"
+#include "misc/Debug.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -635,6 +636,8 @@ bool SexyAppBase::ProcessDeferredMessages(bool singleMessage)
 				break;
 
 			case SDL_WINDOWEVENT:
+				if (SDL_getenv("PVZ_INPUT_DEBUG") != nullptr)
+					LogInfoLn("IDXDBG winevent code={} ts={}", (int) event.window.event, (long long) SDL_GetTicks());
 				switch(event.window.event)
 				{
 					case SDL_WINDOWEVENT_CLOSE:
@@ -785,6 +788,32 @@ bool SexyAppBase::ProcessDeferredMessages(bool singleMessage)
 				mWidgetManager->KeyText(std::string_view(event.text.text));
 				break;
 		}
+	}
+
+	static int sDbgInit = -1;
+	static long sDbgFrame = 0;
+	static long sDbgMotion = 0;
+	static long sDbgButton = 0;
+	if (sDbgInit == -1)
+		sDbgInit = SDL_getenv("PVZ_INPUT_DEBUG") != nullptr ? 1 : 0;
+	++sDbgFrame;
+	if (event.type == SDL_MOUSEMOTION)
+		++sDbgMotion;
+	if (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP)
+		++sDbgButton;
+	if ((sDbgInit == 1) && ((sDbgFrame % 60) == 1))
+	{
+		int aMx = 0, aMy = 0;
+		Uint32 aButtons = SDL_GetMouseState(&aMx, &aMy);
+		LogInfoLn("IDXDBG frame={} motion={} btn={} raw=({},{}) buttons={:x} mouseFocus={} appMouseIn={} wmMouseIn={} wmLast=({},{}) active={} cursorNum={} showCursor={} src=({},{},{},{}) dst=({},{},{},{})",
+			sDbgFrame, sDbgMotion, sDbgButton, aMx, aMy, (unsigned) aButtons,
+			(void*) SDL_GetMouseFocus(), (int) mMouseIn, (int) mWidgetManager->mMouseIn,
+			mWidgetManager->mLastMouseX, mWidgetManager->mLastMouseY,
+			(int) mActive, mCursorNum, SDL_ShowCursor(SDL_QUERY),
+			mWidgetManager->mMouseSourceRect.mX, mWidgetManager->mMouseSourceRect.mY,
+			mWidgetManager->mMouseSourceRect.mWidth, mWidgetManager->mMouseSourceRect.mHeight,
+			mWidgetManager->mMouseDestRect.mX, mWidgetManager->mMouseDestRect.mY,
+			mWidgetManager->mMouseDestRect.mWidth, mWidgetManager->mMouseDestRect.mHeight);
 	}
 
 	return SDL_HasEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
