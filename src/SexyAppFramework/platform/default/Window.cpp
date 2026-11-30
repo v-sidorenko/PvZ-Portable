@@ -32,6 +32,7 @@
 #include "graphics/GLImage.h"
 #include "graphics/GLPlatform.h"
 #include "widget/WidgetManager.h"
+#include "misc/Debug.h"
 
 #ifndef SDL_HINT_APP_ID // SDL2 compatibility (already defined in SDL3.2+)
 #define SDL_HINT_APP_ID "SDL_APP_ID"
@@ -54,7 +55,8 @@ void SexyAppBase::MakeWindow()
 		SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #endif
 
-		SDL_Init(SDL_INIT_VIDEO);
+`t`tSDL_Init(SDL_INIT_VIDEO);
+		LogInfoLn("IDXDBG video driver='{}'", SDL_GetCurrentVideoDriver());
 
 		Uint32 winFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
 			| (!mIsWindowed ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
@@ -133,6 +135,7 @@ void SexyAppBase::MakeWindow()
 
 	bool isActive = mActive;
 	mActive = !!(SDL_GetWindowFlags(mWindow.get()) & SDL_WINDOW_INPUT_FOCUS);
+	LogInfoLn("IDXDBG winFlags={:x} mActive={}", (unsigned) SDL_GetWindowFlags(mWindow.get()), (int) mActive);
 
 	mPhysMinimized = false;
 	if (mMinimized)
