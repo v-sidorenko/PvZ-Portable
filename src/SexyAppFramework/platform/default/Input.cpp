@@ -801,6 +801,18 @@ bool SexyAppBase::ProcessDeferredMessages(bool singleMessage)
 		++sDbgMotion;
 	if (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP)
 		++sDbgButton;
+	static unsigned long long sDbgLastMotionLog = 0;
+	if ((sDbgInit == 1) && (event.type == SDL_MOUSEMOTION))
+	{
+		unsigned long long aNowMs = SDL_GetTicks();
+		if (aNowMs - sDbgLastMotionLog >= 200)
+		{
+			sDbgLastMotionLog = aNowMs;
+			LogInfoLn("IDXDBG motion raw=({},{}) mouseFocus={} wmLast=({},{})",
+				event.motion.x, event.motion.y, (void*) SDL_GetMouseFocus(),
+				mWidgetManager->mLastMouseX, mWidgetManager->mLastMouseY);
+		}
+	}
 	if ((sDbgInit == 1) && ((sDbgFrame % 60) == 1))
 	{
 		int aMx = 0, aMy = 0;
