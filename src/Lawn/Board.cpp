@@ -3002,6 +3002,21 @@ void Board::UpdateCursor(const HitResult* theHitResult)
 
 void Board::MouseMove(int x, int y)
 {
+	static int sDbgGate = -1;
+	static unsigned sDbgLast = 0;
+	if (sDbgGate == -1)
+		sDbgGate = SDL_getenv("PVZ_INPUT_DEBUG") != nullptr ? 1 : 0;
+	if (sDbgGate == 1)
+	{
+		unsigned aNow = SDL_GetTicks();
+		if (aNow - sDbgLast >= 1000)
+		{
+			sDbgLast = aNow;
+			LogInfoLn("IDXBOARD mouseMove x={} y={} scene={} timeStop={} dialogs={} cursorType={}",
+				x, y, (int) mApp->mGameScene, mTimeStopCounter, mApp->GetDialogCount(),
+				(int) mCursorObject->mCursorType);
+		}
+	}
 	Widget::MouseMove(x, y);
 	mChallenge->MouseMove(x, y);
 }
@@ -4362,6 +4377,10 @@ void Board::PickUpTool(GameObjectType theObjectType)
 
 void Board::MouseDown(int x, int y, int theClickCount)
 {
+	if (SDL_getenv("PVZ_INPUT_DEBUG") != nullptr)
+		LogInfoLn("IDXBOARD mouseDown x={} y={} clicks={} scene={} timeStop={} dialogs={} cursorType={}",
+			x, y, theClickCount, (int) mApp->mGameScene, mTimeStopCounter, mApp->GetDialogCount(),
+			(int) mCursorObject->mCursorType);
 	UpdateMousePosition();
 	Widget::MouseDown(x, y, theClickCount);
 	mIgnoreMouseUp = !CanInteractWithBoardButtons();
