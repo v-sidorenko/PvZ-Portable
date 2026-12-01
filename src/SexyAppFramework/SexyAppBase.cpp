@@ -1820,6 +1820,27 @@ bool SexyAppBase::DrawDirtyStuff()
 		return false;
 	}
 
+	// Software pointer (PVZ_SOFTWARE_CURSOR): force a full redraw when the
+	// pointer moved, so the overlay drawn below never leaves trails in the
+	// incremental (dirty-widget) drawing path.
+	static int sSwCursor = -1;
+	static int sLastPtrX = -1000000;
+	static int sLastPtrY = -1000000;
+	if (sSwCursor == -1)
+		sSwCursor = SDL_getenv("PVZ_SOFTWARE_CURSOR") != nullptr ? 1 : 0;
+	bool aPtrMoved = false;
+	if (sSwCursor == 1 && mWidgetManager != nullptr)
+	{
+		aPtrMoved = (mWidgetManager->mLastMouseX != sLastPtrX || mWidgetManager->mLastMouseY != sLastPtrY);
+		if (aPtrMoved)
+		{
+			sLastPtrX = mWidgetManager->mLastMouseX;
+			sLastPtrY = mWidgetManager->mLastMouseY;
+			mWidgetManager->MarkAllDirty();
+			mHasPendingDraw = true;
+		}
+	}
+
 	mIsDrawing = true;
 	bool drewScreen = mWidgetManager->DrawScreen();
 	mIsDrawing = false;
@@ -1844,7 +1865,62 @@ bool SexyAppBase::DrawDirtyStuff()
 				g.DrawImage(gDemoTimeLeftImage,mWidth-gDemoTimeLeftImage->GetWidth()-10,mHeight-gFPSImage->GetHeight()-gDemoTimeLeftImage->GetHeight()-15);
 		}
 
-		uint32_t aPreScreenBltTime = SDL_GetTicks();
+		// Software pointer overlay: draw directly into the screen image before present.
+	// (Hardware cursor planes are unavailable on legacy KMSDRM SoCs like RK3326.)
+	if (sSwCursor == 1 && mGLInterface != nullptr && mWidgetManager != nullptr)
+	{
+		Graphics aPtrG(mGLInterface->GetScreenImage());
+		int aPx = (mWidgetManager->mLastMouseX - mWidgetManager->mMouseDestRect.mX)
+			* mWidgetManager->mMouseSourceRect.mWidth / mWidgetManager->mMouseDestRect.mWidth
+			+ mWidgetManager->mMouseSourceRect.mX;
+		int aPy = (mWidgetManager->mLastMouseY - mWidgetManager->mMouseDestRect.mY)
+			* mWidgetManager->mMouseSourceRect.mHeight / mWidgetManager->mMouseDestRect.mHeight
+			+ mWidgetManager->mMouseSourceRect.mY;
+		static const char* aArrow[] = {
+			"X..........",
+			"XX.........",
+			"XOX........",
+			"XOOX.......",
+			"XOOOX......",
+			"XOOOOX.....",
+			"XOOOOOX....",
+			"XOOOOOOX...",
+			"XOOOOOOOX..",
+			"XOOOOOOOOX.",
+			"XOOOOXOOOX.",
+			"XOOX.XOOOX.",
+			"XX..XOOOX..",
+			"....XOOX...",
+			".....XX....",
+		};
+		const int aRows = (int)(sizeof(aArrow) / sizeof(aArrow[0]));
+		for (int aPass = 0; aPass < 2; aPass++)
+		{
+			aPtrG.SetColor(aPass == 0 ? Sexy::Color(0, 0, 0, 255) : Sexy::Color(255, 255, 255, 255));
+			for (int aRow = 0; aRow < aRows; aRow++)
+			{
+				const char* aScan = aArrow[aRow];
+				int aRunStart = -1;
+				char aRunChar = '.';
+				for (int aCol = 0; ; aCol++)
+				{
+					char aCh = aScan[aCol];
+					bool aDraw = (aPass == 0) ? (aCh == 'X') : (aCh == 'O');
+					if (aDraw && aRunStart < 0)
+						aRunStart = aCol;
+					if (!aDraw && aRunStart >= 0)
+					{
+						aPtrG.FillRect(aPx + aRunStart, aPy + aRow, aCol - aRunStart, 1);
+						aRunStart = -1;
+					}
+					if (aCh == '\0')
+						break;
+				}
+			}
+		}
+	}
+
+	uint32_t aPreScreenBltTime = SDL_GetTicks();
 		mLastDrawTick = aPreScreenBltTime;
 
 		if (drewScreen)
