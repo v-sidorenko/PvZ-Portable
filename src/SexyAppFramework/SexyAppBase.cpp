@@ -260,6 +260,7 @@ SexyAppBase::SexyAppBase()
 	mCustomCursorImageNum = -1;
 	mCursorNum = CURSOR_POINTER;
 	mHiddenCursor = nullptr;
+	mSwCursorSuppress = false;
 	mMouseIn = false;
 	mRunning = false;
 	mActive = true;
@@ -1867,7 +1868,7 @@ bool SexyAppBase::DrawDirtyStuff()
 
 		// Software pointer overlay: draw directly into the screen image before present.
 	// (Hardware cursor planes are unavailable on legacy KMSDRM SoCs like RK3326.)
-	if (sSwCursor == 1 && mGLInterface != nullptr && mWidgetManager != nullptr)
+	if (sSwCursor == 1 && !mSwCursorSuppress && mGLInterface != nullptr && mWidgetManager != nullptr)
 	{
 		Graphics aPtrG(mGLInterface->GetScreenImage());
 		int aPx = (mWidgetManager->mLastMouseX - mWidgetManager->mMouseDestRect.mX)
