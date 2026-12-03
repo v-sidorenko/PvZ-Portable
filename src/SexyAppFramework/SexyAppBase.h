@@ -267,6 +267,7 @@ public:
 	SDL_Cursor*				mSysCursors[NUM_CURSORS];
 	SDL_Cursor*				mCustomCursor;
 	SDL_Cursor*				mHiddenCursor; // transparent "shown" cursor (KMSDRM mouse-focus workaround)
+	bool					mSwCursorSuppress; // controller mode: software pointer hidden during gameplay
 	Image*					mCustomCursorImage;
 	int						mCustomCursorImageNum;
 	std::atomic<_Font*>		mDefaultFont = nullptr; // app-injected fallback for widgets without an explicit font
