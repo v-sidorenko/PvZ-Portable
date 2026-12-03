@@ -3002,21 +3002,6 @@ void Board::UpdateCursor(const HitResult* theHitResult)
 
 void Board::MouseMove(int x, int y)
 {
-	static int sDbgGate = -1;
-	static unsigned sDbgLast = 0;
-	if (sDbgGate == -1)
-		sDbgGate = SDL_getenv("PVZ_INPUT_DEBUG") != nullptr ? 1 : 0;
-	if (sDbgGate == 1)
-	{
-		unsigned aNow = SDL_GetTicks();
-		if (aNow - sDbgLast >= 1000)
-		{
-			sDbgLast = aNow;
-			LogInfoLn("IDXBOARD mouseMove x={} y={} scene={} timeStop={} dialogs={} cursorType={}",
-				x, y, (int) mApp->mGameScene, mTimeStopCounter, mApp->GetDialogCount(),
-				(int) mCursorObject->mCursorType);
-		}
-	}
 	Widget::MouseMove(x, y);
 	mChallenge->MouseMove(x, y);
 }
@@ -4377,10 +4362,6 @@ void Board::PickUpTool(GameObjectType theObjectType)
 
 void Board::MouseDown(int x, int y, int theClickCount)
 {
-	if (SDL_getenv("PVZ_INPUT_DEBUG") != nullptr)
-		LogInfoLn("IDXBOARD mouseDown x={} y={} clicks={} scene={} timeStop={} dialogs={} cursorType={}",
-			x, y, theClickCount, (int) mApp->mGameScene, mTimeStopCounter, mApp->GetDialogCount(),
-			(int) mCursorObject->mCursorType);
 	UpdateMousePosition();
 	Widget::MouseDown(x, y, theClickCount);
 	mIgnoreMouseUp = !CanInteractWithBoardButtons();
@@ -5711,6 +5692,64 @@ void Board::UpdateGame()
 
 void Board::Update()
 {
+	// Handheld joystick mode (PVZ_JOYMODE=1): LB/RB pick the previous/next seed
+	// packet, and the board mouse position snaps to the lawn grid cell so
+	// highlights, previews and planting track cells (controller mode of the
+	// original porter build).
+	static int sJoyInit = -1;
+	static SDL_GameController* sJoyCtl = nullptr;
+	static bool sJoyPrevL = false;
+	static bool sJoyPrevR = false;
+	static int sJoyPacket = 0;
+	if (sJoyInit == -1)
+	{
+		sJoyInit = SDL_getenv("PVZ_JOYMODE") != nullptr ? 1 : 0;
+		if (sJoyInit == 1)
+		{
+			SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
+			if (SDL_IsGameController(0))
+				sJoyCtl = SDL_GameControllerOpen(0);
+			if (sJoyCtl == nullptr)
+				sJoyInit = 2; // no usable pad: mode stays disabled
+		}
+	}
+	if (sJoyInit == 1 && sJoyCtl != nullptr && mApp->mGameScene == GameScenes::SCENE_PLAYING)
+	{
+		bool aL = SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+		bool aR = SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+		int aCount = mSeedBank->mNumPackets;
+		if (aCount > 0)
+		{
+			if (aL && !sJoyPrevL)
+				sJoyPacket = (sJoyPacket + aCount - 1) % aCount;
+			if (aR && !sJoyPrevR)
+				sJoyPacket = (sJoyPacket + 1) % aCount;
+			if ((aL && !sJoyPrevL) || (aR && !sJoyPrevR))
+			{
+				SeedPacket* aPacket = &mSeedBank->mSeedPackets[sJoyPacket % aCount];
+				aPacket->MouseDown(25, 35, 1); // pick this packet onto the cursor
+			}
+		}
+		sJoyPrevL = aL;
+		sJoyPrevR = aR;
+
+		if (mApp->mGameScene == GameScenes::SCENE_PLAYING)
+			mApp->mSwCursorSuppress = true;
+		else
+			mApp->mSwCursorSuppress = false;
+
+		// Snap the board mouse position to the lawn grid cell so highlights,
+		// previews and planting track cells instead of raw pixel positions.
+		int aRawX = mApp->mWidgetManager->mLastMouseX;
+		int aRawY = mApp->mWidgetManager->mLastMouseY;
+		int aGridX = PixelToGridX(aRawX, aRawY);
+		int aGridY = PixelToGridY(aRawX, aRawY);
+		if (aGridX >= 0 && aGridX < MAX_GRID_SIZE_X && aGridY >= 0 && aGridY < MAX_GRID_SIZE_Y)
+		{
+			mApp->mWidgetManager->mLastMouseX = GridToPixelX(aGridX, aGridY);
+			mApp->mWidgetManager->mLastMouseY = GridToPixelY(aGridX, aGridY);
+		}
+	}
 	PvzpHesitationBracket aHesitation("Board::Update");
 
 	Widget::Update();
