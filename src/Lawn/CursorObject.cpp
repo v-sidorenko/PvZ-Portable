@@ -220,7 +220,30 @@ void CursorObject::Draw(Graphics* g)
 		break;
 	}
 	case CursorType::CURSOR_TYPE_NORMAL:
+	{
+		// Handheld software cursor: draw a grid-snapped cell reticle. Hardware
+		// cursor planes are unavailable on legacy KMSDRM SoCs (RK3326 VOP), so
+		// without this there is no visible pointer on the lawn at all.
+		if (SDL_getenv("PVZ_JOYMODE") != nullptr)
+		{
+			int aGridX = mBoard->PixelToGridX(mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY);
+			int aGridY = mBoard->PixelToGridY(mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY);
+			if (aGridX >= 0 && aGridX < MAX_GRID_SIZE_X && aGridY >= 0 && aGridY < MAX_GRID_SIZE_Y)
+			{
+				int aCellCX = mBoard->GridToPixelX(aGridX, aGridY) + 40 - mX; // 80-wide cell center, g is translated to (mX, mY)
+				int aCellCY = mBoard->GridToPixelY(aGridX, aGridY) + 45 - mY; // ~half of 85..100 cell height
+				g->SetColor(Color(0, 0, 0, 160));
+				g->FillRect(aCellCX - 14, aCellCY - 14, 28, 28);
+				g->SetColor(Color(255, 255, 0, 255));
+				g->FillRect(aCellCX - 12, aCellCY - 12, 24, 24);
+				g->SetColor(Color(0, 0, 0, 255));
+				g->FillRect(aCellCX - 10, aCellCY - 10, 20, 20);
+				g->SetColor(Color(255, 255, 255, 255));
+				g->FillRect(aCellCX - 2, aCellCY - 2, 4, 4);
+			}
+		}
 		break;
+	}
 	}
 }
 
