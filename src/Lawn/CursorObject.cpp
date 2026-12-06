@@ -20,6 +20,7 @@
  */
 
 #include "Board.h"
+#include "SeedPacket.h"
 #include "Cutscene.h"
 #include "ZenGarden.h"
 #include "../LawnApp.h"
@@ -262,7 +263,6 @@ void CursorObject::Draw(Graphics* g)
 					DrawBrackets(aPx - 4, aPy - 4, aPw + 8, aPh + 8, 13, 3, 0, 0, 0, 170);
 					DrawBrackets(aPx - 4, aPy - 4, aPw + 8, aPh + 8, 13, 2, 255, 255, 0, 255);
 				}
-			}
 			}
 		}
 		break;
