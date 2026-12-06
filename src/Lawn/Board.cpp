@@ -5691,21 +5691,23 @@ void Board::UpdateGame()
 }
 
 int gJoySelPacket = 0;
-static int sJoyGridX = 2;
-static int sJoyGridY = 2;
 
 void Board::Update()
 {
 	// Handheld joystick mode (PVZ_JOYMODE=1): controller UX of the original
-	// porter build. LB/RB move the seed selection frame; stick/dpad move the
-	// field frame; A plants the selected seed at the frame; suns near the
-	// frame auto-collect. gSexyAppBase->mSwCursorSuppress hides the arrow.
+	// porter build. Stick/dpad move the pointer smoothly (the planting cell is
+	// derived from the pointer position by the game), LB/RB select the seed
+	// packet, A plants the selected packet at the pointer, suns near the
+	// pointer auto-collect, and the software arrow is hidden in-level.
 	static int sJoyInit = -1;
 	static SDL_GameController* sJoyCtl = nullptr;
-	static unsigned sJoyLastMove = 0;
+	static unsigned sJoyLastTick = 0;
+	static unsigned sJoyLastStep = 0;
 	static bool sJoyPrevL = false;
 	static bool sJoyPrevR = false;
 	static bool sJoyPrevA = false;
+	static float sJoyPosX = 300.0f;
+	static float sJoyPosY = 300.0f;
 	if (sJoyInit == -1)
 	{
 		sJoyInit = SDL_getenv("PVZ_JOYMODE") != nullptr ? 1 : 0;
@@ -5723,22 +5725,33 @@ void Board::Update()
 		mApp->mSwCursorSuppress = true;
 
 		unsigned aNow = SDL_GetTicks();
-		bool aMoved = false;
-		if (aNow - sJoyLastMove >= 140)
+		float aDt = (sJoyLastTick == 0) ? 0.016f : std::min((aNow - sJoyLastTick) / 1000.0f, 0.1f);
+		sJoyLastTick = aNow;
+
+		// left stick: continuous pointer movement
+		float aAxisX = SDL_GameControllerGetAxis(sJoyCtl, SDL_CONTROLLER_AXIS_LEFTX) / 32767.0f;
+		float aAxisY = SDL_GameControllerGetAxis(sJoyCtl, SDL_CONTROLLER_AXIS_LEFTY) / 32767.0f;
+		if (aAxisX > -0.30f && aAxisX < 0.30f)
+			aAxisX = 0.0f;
+		if (aAxisY > -0.30f && aAxisY < 0.30f)
+			aAxisY = 0.0f;
+		const float aSpeed = 430.0f;
+		sJoyPosX = std::clamp(sJoyPosX + aAxisX * aSpeed * aDt, 0.0f, 799.0f);
+		sJoyPosY = std::clamp(sJoyPosY + aAxisY * aSpeed * aDt, 0.0f, 599.0f);
+
+		// dpad: one cell (~80x95 px) per step, repeat while held
+		if (aNow - sJoyLastStep >= 160)
 		{
-			sJoyLastMove = aNow;
-			float aAxisX = SDL_GameControllerGetAxis(sJoyCtl, SDL_CONTROLLER_AXIS_LEFTX) / 32767.0f;
-			float aAxisY = SDL_GameControllerGetAxis(sJoyCtl, SDL_CONTROLLER_AXIS_LEFTY) / 32767.0f;
-			if (aAxisX > 0.4f && sJoyGridX < MAX_GRID_SIZE_X - 1) { sJoyGridX++; aMoved = true; }
-			else if (aAxisX < -0.4f && sJoyGridX > 0) { sJoyGridX--; aMoved = true; }
-			if (aAxisY > 0.4f && sJoyGridY < MAX_GRID_SIZE_Y - 1) { sJoyGridY++; aMoved = true; }
-			else if (aAxisY < -0.4f && sJoyGridY > 0) { sJoyGridY--; aMoved = true; }
-			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_RIGHT) && sJoyGridX < MAX_GRID_SIZE_X - 1) { sJoyGridX++; aMoved = true; }
-			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_LEFT) && sJoyGridX > 0) { sJoyGridX--; aMoved = true; }
-			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_DOWN) && sJoyGridY < MAX_GRID_SIZE_Y - 1) { sJoyGridY++; aMoved = true; }
-			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_UP) && sJoyGridY > 0) { sJoyGridY--; aMoved = true; }
+			bool aStepped = false;
+			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_RIGHT) && sJoyPosX < 719.0f) { sJoyPosX += 80.0f; aStepped = true; }
+			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_LEFT) && sJoyPosX >= 80.0f) { sJoyPosX -= 80.0f; aStepped = true; }
+			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_DOWN) && sJoyPosY < 505.0f) { sJoyPosY += 95.0f; aStepped = true; }
+			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_UP) && sJoyPosY >= 95.0f) { sJoyPosY -= 95.0f; aStepped = true; }
+			if (aStepped)
+				sJoyLastStep = aNow;
 		}
 
+		// LB/RB: select previous/next seed packet
 		bool aL = SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
 		bool aR = SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
 		int aCount = mSeedBank->mNumPackets;
@@ -5752,6 +5765,27 @@ void Board::Update()
 		sJoyPrevL = aL;
 		sJoyPrevR = aR;
 
+		mApp->mWidgetManager->mLastMouseX = (int)sJoyPosX;
+		mApp->mWidgetManager->mLastMouseY = (int)sJoyPosY;
+
+		// Suns auto-collect: pointer inside the sun click rect (the same test
+		// the real click uses - Coin::MouseHitTest, which reads mPosX/mPosY -
+		// inflated a bit more for stick aiming).
+		for (Coin* aCoin : mCoins)
+		{
+			if (aCoin->mDead || aCoin->mType != CoinType::COIN_SUN || aCoin->mIsBeingCollected)
+				continue;
+			int aExtra = 30; // the real click hit test inflates by 15
+			if ((int)sJoyPosX >= aCoin->mPosX - aExtra &&
+				(int)sJoyPosX < aCoin->mPosX + aCoin->mWidth + aExtra &&
+				(int)sJoyPosY >= aCoin->mPosY - aExtra &&
+				(int)sJoyPosY < aCoin->mPosY + aCoin->mHeight + aExtra)
+			{
+				aCoin->MouseDown(aCoin->mPosX + aCoin->mWidth / 2, aCoin->mPosY + aCoin->mHeight / 2, 1);
+			}
+		}
+
+		// A: plant the selected packet at the pointer (pick first if needed)
 		bool aA = SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_A);
 		if (aA && !sJoyPrevA)
 		{
@@ -5761,38 +5795,11 @@ void Board::Update()
 			SeedPacket* aPacket = &mSeedBank->mSeedPackets[gJoySelPacket];
 			if (!IsPlantInCursor())
 				aPacket->MouseDown(25, 35, 1); // pick the selected seed
-			int aCellX = GridToPixelX(sJoyGridX, sJoyGridY) + 40;
-			int aCellY = GridToPixelY(sJoyGridX, sJoyGridY) + 45;
-			MouseDown(aCellX, aCellY, 1);   // plant / interact at the frame cell
-			MouseUp(aCellX, aCellY, 1);
+			MouseDown((int)sJoyPosX, (int)sJoyPosY, 1);   // plant at the pointer cell
+			MouseUp((int)sJoyPosX, (int)sJoyPosY, 1);
 		}
 		if (!aA)
 			sJoyPrevA = false;
-
-		// Suns auto-collect when the field frame is close to them.
-		int aFrameCX = GridToPixelX(sJoyGridX, sJoyGridY) + 40;
-		int aFrameCY = GridToPixelY(sJoyGridX, sJoyGridY) + 45;
-		Coin* aBest = nullptr;
-		int aBestD2 = 115 * 115;
-		for (Coin* aCoin : mCoins)
-		{
-			if (aCoin->mDead || aCoin->mType != CoinType::COIN_SUN)
-				continue;
-			int aDx = aCoin->mX + aCoin->mWidth / 2 - aFrameCX;
-			int aDy = aCoin->mY + aCoin->mHeight / 2 - aFrameCY;
-			int aD2 = aDx * aDx + aDy * aDy;
-			if (aD2 < aBestD2)
-			{
-				aBestD2 = aD2;
-				aBest = aCoin;
-			}
-		}
-		if (aBest != nullptr)
-			aBest->MouseDown(aBest->mX + aBest->mWidth / 2, aBest->mY + aBest->mHeight / 2, 1);
-
-		// The field frame drives the board mouse position.
-		mApp->mWidgetManager->mLastMouseX = GridToPixelX(sJoyGridX, sJoyGridY) + 40;
-		mApp->mWidgetManager->mLastMouseY = GridToPixelY(sJoyGridX, sJoyGridY) + 45;
 	}
 	PvzpHesitationBracket aHesitation("Board::Update");
 
