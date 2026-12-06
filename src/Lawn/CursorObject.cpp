@@ -248,20 +248,20 @@ void CursorObject::Draw(Graphics* g)
 					g->FillRect(bx + bw - thick, by + bh - arm, thick, arm);  // BR v
 				};
 				// field frame: yellow brackets spanning the grid cell
-				DrawBrackets(aCellX - 5, aCellY - 5, 90, 100, 20, 4, 0, 0, 0, 170);
-				DrawBrackets(aCellX - 5, aCellY - 5, 90, 100, 20, 3, 255, 255, 0, 255);
+				DrawBrackets(aCellX - 6, aCellY - 6, 92, 102, 24, 10, 0, 0, 0, 180);
+				DrawBrackets(aCellX - 6, aCellY - 6, 92, 102, 24, 7, 255, 255, 0, 255);
 				// seed selection frame: yellow brackets around the selected packet
 				int aCount = mBoard->mSeedBank->mNumPackets;
 				if (aCount > 0)
 				{
 					int aIdx = gJoySelPacket % aCount;
 					SeedPacket* aPacket = &mBoard->mSeedBank->mSeedPackets[aIdx];
-					int aPx = aPacket->mX + aPacket->mOffsetX - mX;
+					int aPx = aPacket->mX + aPacket->mOffsetX - mX + 7;
 					int aPy = aPacket->mY - mY;
 					int aPw = aPacket->mWidth;
 					int aPh = 74;
-					DrawBrackets(aPx - 4, aPy - 4, aPw + 8, aPh + 8, 13, 3, 0, 0, 0, 170);
-					DrawBrackets(aPx - 4, aPy - 4, aPw + 8, aPh + 8, 13, 2, 255, 255, 0, 255);
+					DrawBrackets(aPx - 4, aPy - 4, aPw + 8, aPh + 8, 16, 9, 0, 0, 0, 180);
+					DrawBrackets(aPx - 4, aPy - 4, aPw + 8, aPh + 8, 16, 6, 255, 255, 0, 255);
 				}
 			}
 		}
