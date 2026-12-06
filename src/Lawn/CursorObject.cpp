@@ -20,6 +20,7 @@
  */
 
 #include "Board.h"
+#include "SeedPacket.h"
 #include "Cutscene.h"
 #include "ZenGarden.h"
 #include "../LawnApp.h"
