@@ -27,6 +27,7 @@
 #include "../Resources.h"
 #include "../PvzpLib/Reanimator.h"
 #include "widget/WidgetManager.h"
+extern int gJoySelPacket;
 
 CursorObject::CursorObject()
 {
@@ -230,16 +231,38 @@ void CursorObject::Draw(Graphics* g)
 			int aGridY = mBoard->PixelToGridY(mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY);
 			if (aGridX >= 0 && aGridX < MAX_GRID_SIZE_X && aGridY >= 0 && aGridY < MAX_GRID_SIZE_Y)
 			{
-				int aCellCX = mBoard->GridToPixelX(aGridX, aGridY) + 40 - mX; // 80-wide cell center, g is translated to (mX, mY)
-				int aCellCY = mBoard->GridToPixelY(aGridX, aGridY) + 45 - mY; // ~half of 85..100 cell height
-				g->SetColor(Color(0, 0, 0, 160));
-				g->FillRect(aCellCX - 14, aCellCY - 14, 28, 28);
-				g->SetColor(Color(255, 255, 0, 255));
-				g->FillRect(aCellCX - 12, aCellCY - 12, 24, 24);
-				g->SetColor(Color(0, 0, 0, 255));
-				g->FillRect(aCellCX - 10, aCellCY - 10, 20, 20);
-				g->SetColor(Color(255, 255, 255, 255));
-				g->FillRect(aCellCX - 2, aCellCY - 2, 4, 4);
+				int aCellX = mBoard->GridToPixelX(aGridX, aGridY) - mX;
+				int aCellY = mBoard->GridToPixelY(aGridX, aGridY) - mY;
+				auto DrawBrackets = [&](int bx, int by, int bw, int bh, int arm, int thick,
+					unsigned r, unsigned gr, unsigned b, unsigned a)
+				{
+					g->SetColor(Color(r, gr, b, a));
+					g->FillRect(bx, by, arm, thick);                          // TL h
+					g->FillRect(bx, by, thick, arm);                          // TL v
+					g->FillRect(bx + bw - arm, by, arm, thick);               // TR h
+					g->FillRect(bx + bw - thick, by, thick, arm);             // TR v
+					g->FillRect(bx, by + bh - thick, arm, thick);             // BL h
+					g->FillRect(bx, by + bh - arm, thick, arm);               // BL v
+					g->FillRect(bx + bw - arm, by + bh - thick, arm, thick);  // BR h
+					g->FillRect(bx + bw - thick, by + bh - arm, thick, arm);  // BR v
+				};
+				// field frame: yellow brackets spanning the grid cell
+				DrawBrackets(aCellX - 5, aCellY - 5, 90, 100, 20, 4, 0, 0, 0, 170);
+				DrawBrackets(aCellX - 5, aCellY - 5, 90, 100, 20, 3, 255, 255, 0, 255);
+				// seed selection frame: yellow brackets around the selected packet
+				int aCount = mBoard->mSeedBank->mNumPackets;
+				if (aCount > 0)
+				{
+					int aIdx = gJoySelPacket % aCount;
+					SeedPacket* aPacket = &mBoard->mSeedBank->mSeedPackets[aIdx];
+					int aPx = aPacket->mX + aPacket->mOffsetX - mX;
+					int aPy = aPacket->mY - mY;
+					int aPw = aPacket->mWidth;
+					int aPh = 74;
+					DrawBrackets(aPx - 4, aPy - 4, aPw + 8, aPh + 8, 13, 3, 0, 0, 0, 170);
+					DrawBrackets(aPx - 4, aPy - 4, aPw + 8, aPh + 8, 13, 2, 255, 255, 0, 255);
+				}
+			}
 			}
 		}
 		break;
