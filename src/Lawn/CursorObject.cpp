@@ -20,7 +20,6 @@
  */
 
 #include "Board.h"
-#include "SeedPacket.h"
 #include "Cutscene.h"
 #include "ZenGarden.h"
 #include "../LawnApp.h"
@@ -232,8 +231,8 @@ void CursorObject::Draw(Graphics* g)
 			int aGridY = mBoard->PixelToGridY(mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY);
 			if (aGridX >= 0 && aGridX < MAX_GRID_SIZE_X && aGridY >= 0 && aGridY < MAX_GRID_SIZE_Y)
 			{
-				int aCellX = mBoard->GridToPixelX(aGridX, aGridY) - mX;
-				int aCellY = mBoard->GridToPixelY(aGridX, aGridY) - mY;
+				int aCellX = 25 - 26;
+				int aCellY = 35 - 32;
 				auto DrawBrackets = [&](int bx, int by, int bw, int bh, int arm, int thick,
 					unsigned r, unsigned gr, unsigned b, unsigned a)
 				{
