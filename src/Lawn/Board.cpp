@@ -5773,7 +5773,7 @@ void Board::Update()
 		int aFrameCX = GridToPixelX(sJoyGridX, sJoyGridY) + 40;
 		int aFrameCY = GridToPixelY(sJoyGridX, sJoyGridY) + 45;
 		Coin* aBest = nullptr;
-		int aBestD2 = 75 * 75;
+		int aBestD2 = 115 * 115;
 		for (Coin* aCoin : mCoins)
 		{
 			if (aCoin->mDead || aCoin->mType != CoinType::COIN_SUN)
