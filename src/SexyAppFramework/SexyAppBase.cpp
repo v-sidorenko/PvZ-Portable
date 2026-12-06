@@ -86,7 +86,6 @@ constexpr int DEMO_FILE_ID = 0x42BEEF78;
 constexpr int DEMO_VERSION = 6; // v6: text input is recorded as UTF-8 (DEMO_KEY_TEXT)
 
 SexyAppBase* Sexy::gSexyAppBase = nullptr;
-namespace Sexy { extern Image* IMAGE_ZOMBATAR_TOS_ARROW; }
 
 static bool gScreenSaverActive = false;
 
@@ -1896,11 +1895,7 @@ bool SexyAppBase::DrawDirtyStuff()
 			".....XX....",
 		};
 		const int aRows = (int)(sizeof(aArrow) / sizeof(aArrow[0]));
-		if (IMAGE_ZOMBATAR_TOS_ARROW != nullptr)
-		{
-			aPtrG.DrawImage(IMAGE_ZOMBATAR_TOS_ARROW, aPx - 2, aPy - 2);
-		}
-		else for (int aPass = 0; aPass < 2; aPass++)
+		for (int aPass = 0; aPass < 2; aPass++)
 		{
 			aPtrG.SetColor(aPass == 0 ? Sexy::Color(0, 0, 0, 255) : Sexy::Color(255, 255, 255, 255));
 			for (int aRow = 0; aRow < aRows; aRow++)
