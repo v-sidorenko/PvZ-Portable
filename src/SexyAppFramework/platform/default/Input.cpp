@@ -334,6 +334,9 @@ static bool SDLSynthesizeAsciiCharFromKeyDown(const SDL_KeyboardEvent& theEvent,
 void SexyAppBase::InitInput()
 {
 	SDL_Init(SDL_INIT_EVENTS);
+	SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
+	if (SDL_IsGameController(0))
+		SDL_GameControllerOpen(0);
 }
 
 static void RecordDemoMousePosition(SexyAppBase* theApp, int theX, int theY)
@@ -781,6 +784,20 @@ bool SexyAppBase::ProcessDeferredMessages(bool singleMessage)
 			case SDL_KEYUP:
 				mLastUserInputTick = mLastTimerTime;
 				mWidgetManager->KeyUp(SDLKeyToKeyCode(event.key.keysym.sym));
+				break;
+
+			case SDL_CONTROLLERBUTTONDOWN:
+			case SDL_CONTROLLERBUTTONUP:
+				if (event.cbutton.button == SDL_CONTROLLER_BUTTON_A && !mSwCursorSuppress)
+				{
+					// Menu controller click: A synthesizes a left click at the
+					// pointer position (in-level A is handled by Board).
+					mLastUserInputTick = mLastTimerTime;
+					if (event.type == SDL_CONTROLLERBUTTONDOWN)
+						mWidgetManager->MouseDown(mWidgetManager->mLastMouseX, mWidgetManager->mLastMouseY, 1);
+					else
+						mWidgetManager->MouseUp(mWidgetManager->mLastMouseX, mWidgetManager->mLastMouseY, 1);
+				}
 				break;
 
 			case SDL_TEXTINPUT:
