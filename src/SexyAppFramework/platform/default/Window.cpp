@@ -55,6 +55,13 @@ void SexyAppBase::MakeWindow()
 		SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #endif
 
+		// Handheld (PVZ_FORCE_FULLSCREEN): the board logical size (800x600) is
+		// larger than the panel (640x480); a windowed window that size leaves
+		// dead zones for the SDL mouse. Fullscreen-desktop pins the window to
+		// the panel mode so cursor bounds == visible bounds.
+		if (SDL_getenv("PVZ_FORCE_FULLSCREEN") != nullptr)
+			mIsWindowed = false;
+
 		SDL_Init(SDL_INIT_VIDEO);
 		LogInfoLn("IDXDBG video driver='{}'", SDL_GetCurrentVideoDriver());
 
