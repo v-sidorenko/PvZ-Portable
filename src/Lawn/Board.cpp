@@ -5690,17 +5690,22 @@ void Board::UpdateGame()
 	UpdateProgressMeter();
 }
 
+int gJoySelPacket = 0;
+static int sJoyGridX = 2;
+static int sJoyGridY = 2;
+
 void Board::Update()
 {
-	// Handheld joystick mode (PVZ_JOYMODE=1): LB/RB pick the previous/next seed
-	// packet, and the board mouse position snaps to the lawn grid cell so
-	// highlights, previews and planting track cells (controller mode of the
-	// original porter build).
+	// Handheld joystick mode (PVZ_JOYMODE=1): controller UX of the original
+	// porter build. LB/RB move the seed selection frame; stick/dpad move the
+	// field frame; A plants the selected seed at the frame; suns near the
+	// frame auto-collect. gSexyAppBase->mSwCursorSuppress hides the arrow.
 	static int sJoyInit = -1;
 	static SDL_GameController* sJoyCtl = nullptr;
+	static unsigned sJoyLastMove = 0;
 	static bool sJoyPrevL = false;
 	static bool sJoyPrevR = false;
-	static int sJoyPacket = 0;
+	static bool sJoyPrevA = false;
 	if (sJoyInit == -1)
 	{
 		sJoyInit = SDL_getenv("PVZ_JOYMODE") != nullptr ? 1 : 0;
@@ -5715,40 +5720,79 @@ void Board::Update()
 	}
 	if (sJoyInit == 1 && sJoyCtl != nullptr && mApp->mGameScene == GameScenes::SCENE_PLAYING)
 	{
+		mApp->mSwCursorSuppress = true;
+
+		unsigned aNow = SDL_GetTicks();
+		bool aMoved = false;
+		if (aNow - sJoyLastMove >= 140)
+		{
+			sJoyLastMove = aNow;
+			float aAxisX = SDL_GameControllerGetAxis(sJoyCtl, SDL_CONTROLLER_AXIS_LEFTX) / 32767.0f;
+			float aAxisY = SDL_GameControllerGetAxis(sJoyCtl, SDL_CONTROLLER_AXIS_LEFTY) / 32767.0f;
+			if (aAxisX > 0.4f && sJoyGridX < MAX_GRID_SIZE_X - 1) { sJoyGridX++; aMoved = true; }
+			else if (aAxisX < -0.4f && sJoyGridX > 0) { sJoyGridX--; aMoved = true; }
+			if (aAxisY > 0.4f && sJoyGridY < MAX_GRID_SIZE_Y - 1) { sJoyGridY++; aMoved = true; }
+			else if (aAxisY < -0.4f && sJoyGridY > 0) { sJoyGridY--; aMoved = true; }
+			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_RIGHT) && sJoyGridX < MAX_GRID_SIZE_X - 1) { sJoyGridX++; aMoved = true; }
+			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_LEFT) && sJoyGridX > 0) { sJoyGridX--; aMoved = true; }
+			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_DOWN) && sJoyGridY < MAX_GRID_SIZE_Y - 1) { sJoyGridY++; aMoved = true; }
+			if (SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_DPAD_UP) && sJoyGridY > 0) { sJoyGridY--; aMoved = true; }
+		}
+
 		bool aL = SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
 		bool aR = SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
 		int aCount = mSeedBank->mNumPackets;
 		if (aCount > 0)
 		{
 			if (aL && !sJoyPrevL)
-				sJoyPacket = (sJoyPacket + aCount - 1) % aCount;
+				gJoySelPacket = (gJoySelPacket + aCount - 1) % aCount;
 			if (aR && !sJoyPrevR)
-				sJoyPacket = (sJoyPacket + 1) % aCount;
-			if ((aL && !sJoyPrevL) || (aR && !sJoyPrevR))
-			{
-				SeedPacket* aPacket = &mSeedBank->mSeedPackets[sJoyPacket % aCount];
-				aPacket->MouseDown(25, 35, 1); // pick this packet onto the cursor
-			}
+				gJoySelPacket = (gJoySelPacket + 1) % aCount;
 		}
 		sJoyPrevL = aL;
 		sJoyPrevR = aR;
 
-		if (mApp->mGameScene == GameScenes::SCENE_PLAYING)
-			mApp->mSwCursorSuppress = true;
-		else
-			mApp->mSwCursorSuppress = false;
-
-		// Snap the board mouse position to the lawn grid cell so highlights,
-		// previews and planting track cells instead of raw pixel positions.
-		int aRawX = mApp->mWidgetManager->mLastMouseX;
-		int aRawY = mApp->mWidgetManager->mLastMouseY;
-		int aGridX = PixelToGridX(aRawX, aRawY);
-		int aGridY = PixelToGridY(aRawX, aRawY);
-		if (aGridX >= 0 && aGridX < MAX_GRID_SIZE_X && aGridY >= 0 && aGridY < MAX_GRID_SIZE_Y)
+		bool aA = SDL_GameControllerGetButton(sJoyCtl, SDL_CONTROLLER_BUTTON_A);
+		if (aA && !sJoyPrevA)
 		{
-			mApp->mWidgetManager->mLastMouseX = GridToPixelX(aGridX, aGridY);
-			mApp->mWidgetManager->mLastMouseY = GridToPixelY(aGridX, aGridY);
+			sJoyPrevA = true;
+			if (gJoySelPacket >= mSeedBank->mNumPackets)
+				gJoySelPacket = 0;
+			SeedPacket* aPacket = &mSeedBank->mSeedPackets[gJoySelPacket];
+			if (!IsPlantInCursor())
+				aPacket->MouseDown(25, 35, 1); // pick the selected seed
+			int aCellX = GridToPixelX(sJoyGridX, sJoyGridY) + 40;
+			int aCellY = GridToPixelY(sJoyGridX, sJoyGridY) + 45;
+			MouseDown(aCellX, aCellY, 1);   // plant / interact at the frame cell
+			MouseUp(aCellX, aCellY, 1);
 		}
+		if (!aA)
+			sJoyPrevA = false;
+
+		// Suns auto-collect when the field frame is close to them.
+		int aFrameCX = GridToPixelX(sJoyGridX, sJoyGridY) + 40;
+		int aFrameCY = GridToPixelY(sJoyGridX, sJoyGridY) + 45;
+		Coin* aBest = nullptr;
+		int aBestD2 = 75 * 75;
+		for (Coin* aCoin : mCoins)
+		{
+			if (aCoin->mDead || aCoin->mType != CoinType::COIN_SUN)
+				continue;
+			int aDx = aCoin->mX + aCoin->mWidth / 2 - aFrameCX;
+			int aDy = aCoin->mY + aCoin->mHeight / 2 - aFrameCY;
+			int aD2 = aDx * aDx + aDy * aDy;
+			if (aD2 < aBestD2)
+			{
+				aBestD2 = aD2;
+				aBest = aCoin;
+			}
+		}
+		if (aBest != nullptr)
+			aBest->MouseDown(aBest->mX + aBest->mWidth / 2, aBest->mY + aBest->mHeight / 2, 1);
+
+		// The field frame drives the board mouse position.
+		mApp->mWidgetManager->mLastMouseX = GridToPixelX(sJoyGridX, sJoyGridY) + 40;
+		mApp->mWidgetManager->mLastMouseY = GridToPixelY(sJoyGridX, sJoyGridY) + 45;
 	}
 	PvzpHesitationBracket aHesitation("Board::Update");
 
